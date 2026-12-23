@@ -36,7 +36,21 @@ jobs:
           gradle-version: 8.11.1
 
       - name: Run Unit Tests & Build Debug APK
-        run: gradle testDebugUnitTest assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          if ! gradle testDebugUnitTest assembleDebug --no-daemon 2>&1 | tee build.log; then
+            echo "Build failed — emitting error summary annotations"
+            python3 -c '
+          import pathlib, re
+          text = pathlib.Path("build.log").read_text(errors="replace")
+          lines = [l.strip() for l in text.splitlines() if l.strip()]
+          errs = [l for l in lines if any(k in l for k in ("FAILURE:", "What went wrong:", "Could not ", "e: file://", "e: ", "error:", "ERROR:", "Exception", "BUILD FAILED"))]
+          summary = " | ".join(errs[:25]) if errs else " | ".join(lines[-20:])
+          summary = summary.replace("%", "%25").replace("\r", " ").replace("\n", " ")[:3500]
+          print(f"::error title=GradleBuildFailure::{summary}")
+          '
+            exit 1
+          fi
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
