@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ReturnVault</string>
+    <string name="widget_name">ReturnVault Countdown</string>
+    <string name="widget_description">Shows returns due this week and offers a one-tap Scan Receipt shortcut.</string>
+    <string name="hsa_disclaimer">ReturnVault is a local record-keeping organizer, not tax, legal, or medical advice. Consult a qualified tax advisor for IRS HSA/FSA eligibility rules.</string>
+    <string name="channel_return_alerts_name">Return &amp; Warranty Alerts</string>
+    <string name="channel_return_alerts_desc">Reminders 7, 3, and 1 day before return cutoffs and 30 and 7 days before warranties expire.</string>
+    <string name="channel_announcements_name">Policy &amp; Holiday Updates</string>
+    <string name="channel_announcements_desc">Seasonal US retailer return-window announcements.</string>
+</resources>

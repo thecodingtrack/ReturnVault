@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "effectiveSeason": "2026-2027",
+  "rules": [
+    {
+      "id": "amazon",
+      "displayName": "Amazon",
+      "aliases": ["amazon.com", "amzn", "whole foods market", "amazon prime"],
+      "standardReturnDays": 30,
+      "openEndedReturn": false,
+      "defaultWarrantyMonths": 12,
+      "holidayWindow": {
+        "purchaseStartDate": "2026-11-01",
+        "purchaseEndDate": "2026-12-31",
+        "returnCutoffDate": "2027-01-31",
+        "notes": "Holiday purchases Nov 1–Dec 31, 2026 returnable through Jan 31, 2027."
+      },
+      "categoryOverrides": [
+        {
+          "category": "APPLE",
+          "displayName": "Apple Products",
+          "standardReturnDays": 30,
+          "holidayPurchaseStartDate": "2026-11-01",
+          "holidayPurchaseEndDate": "2026-12-31",
+          "holidayReturnCutoffDate": "2027-01-15",
+          "notes": "Apple-branded products purchased during the 2026 holiday window are returnable through Jan 15, 2027."
+        }
+      ],
+      "membershipOption": null
+    },
+    {
+      "id": "costco",
+      "displayName": "Costco",
+      "aliases": ["costco wholesale", "costco.com", "kirkland"],
+      "standardReturnDays": 0,
+      "openEndedReturn": true,
+      "defaultWarrantyMonths": 24,
+      "holidayWindow": null,
+      "categoryOverrides": [
+        {
+          "category": "ELECTRONICS",
+          "displayName": "Electronics & Major Appliances",
+          "standardReturnDays": 90,
+          "holidayPurchaseStartDate": null,
+          "holidayPurchaseEndDate": null,
+          "holidayReturnCutoffDate": null,
+          "notes": "TVs, projectors, computers, cameras, tablets, cell phones, and major appliances have a 90-day return window."
+        }
+      ],
+      "membershipOption": null
+    },
+    {
+      "id": "target",
+      "displayName": "Target",
+      "aliases": ["target.com", "target corp", "super target"],
+      "standardReturnDays": 90,
+      "openEndedReturn": false,
+      "defaultWarrantyMonths": 12,
+      "holidayWindow": {
+        "purchaseStartDate": "2026-11-01",
+        "purchaseEndDate": "2026-12-24",
+        "returnCutoffDate": "2027-01-24",
+        "notes": "Holiday window applies to Electronics & Entertainment purchased Nov 1–Dec 24, 2026."
+      },
+      "categoryOverrides": [
+        {
+          "category": "ELECTRONICS",
+          "displayName": "Electronics & Entertainment",
+          "standardReturnDays": 30,
+          "holidayPurchaseStartDate": "2026-11-01",
+          "holidayPurchaseEndDate": "2026-12-24",
+          "holidayReturnCutoffDate": "2027-01-24",
+          "notes": "Electronics & Entertainment bought Nov 1–Dec 24, 2026 returnable through Jan 24, 2027."
+        },
+        {
+          "category": "APPLE",
+          "displayName": "Apple, Beats & Mobile Phones",
+          "standardReturnDays": 15,
+          "holidayPurchaseStartDate": "2026-11-01",
+          "holidayPurchaseEndDate": "2026-12-24",
+          "holidayReturnCutoffDate": "2027-01-08",
+          "notes": "Apple, Beats, and mobile phones bought Nov 1–Dec 24, 2026 returnable through Jan 8, 2027."
+        }
+      ],
+      "membershipOption": {
+        "label": "Target Circle Card (+30 days)",
+        "extraDays": 30,
+        "overrideStandardDays": null,
+        "holidayPurchaseEndDate": null,
+        "holidayReturnCutoffDate": null
+      }
+    },
+    {
+      "id": "best_buy",
+      "displayName": "Best Buy",
+      "aliases": ["bestbuy", "bestbuy.com", "geek squad"],
+      "standardReturnDays": 15,
+      "openEndedReturn": false,
+      "defaultWarrantyMonths": 12,
+      "holidayWindow": {
+        "purchaseStartDate": "2026-10-30",
+        "purchaseEndDate": "2026-12-31",
+        "returnCutoffDate": "2027-01-15",
+        "notes": "Standard holiday purchases Oct 30–Dec 31, 2026 returnable through Jan 15, 2027."
+      },
+      "categoryOverrides": [],
+      "membershipOption": {
+        "label": "My Best Buy Plus / Total (60-day window)",
+        "extraDays": 0,
+        "overrideStandardDays": 60,
+        "holidayPurchaseEndDate": "2026-12-03",
+        "holidayReturnCutoffDate": "2027-01-31"
+      }
+    },
+    {
+      "id": "walmart",
+      "displayName": "Walmart",
+      "aliases": ["walmart.com", "wal-mart", "walmart supercenter", "walmart neighborhood"],
+      "standardReturnDays": 90,
+      "openEndedReturn": false,
+      "defaultWarrantyMonths": 12,
+      "holidayWindow": {
+        "purchaseStartDate": "2026-10-01",
+        "purchaseEndDate": "2026-12-31",
+        "returnCutoffDate": "2027-01-31",
+        "notes": "Extended holiday returns Oct 1–Dec 31, 2026 through Jan 31, 2027."
+      },
+      "categoryOverrides": [],
+      "membershipOption": null
+    },
+    {
+      "id": "custom",
+      "displayName": "Custom Retailer",
+      "aliases": [],
+      "standardReturnDays": 30,
+      "openEndedReturn": false,
+      "defaultWarrantyMonths": 12,
+      "holidayWindow": null,
+      "categoryOverrides": [],
+      "membershipOption": null
+    }
+  ]
+}

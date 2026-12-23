@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Material Shield / Vault inside 66dp safe zone (21..87) -->
+    <path
+        android:pathData="M54,24 L76,32 L76,53 C76,67.2 66.5,78.4 54,83 C41.5,78.4 32,67.2 32,53 L32,32 Z"
+        android:fillColor="#00564B"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineJoin="round" />
+
+    <!-- Stylized Receipt Corner / Document inside shield -->
+    <path
+        android:pathData="M44,39 L59,39 L64,44 L64,66 L60,63 L56,66 L52,63 L48,66 L44,63 Z"
+        android:fillColor="#FFFFFF" />
+    <!-- Folded receipt corner -->
+    <path
+        android:pathData="M59,39 L59,44 L64,44 Z"
+        android:fillColor="#B1CCC5" />
+    <!-- Subtle receipt lines -->
+    <path
+        android:pathData="M48,47 L56,47 M48,52 L60,52 M48,57 L54,57"
+        android:strokeColor="#006B5E"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round" />
+
+    <!-- Crisp Mint Return Arrow curving around receipt corner -->
+    <path
+        android:pathData="M67,46 C71.5,52 70,61.5 63.5,67 C58.5,71 51.5,71.5 46.5,69"
+        android:strokeColor="#56DBC4"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M48.5,63.5 L44.5,68.8 L50.8,71.2"
+        android:strokeColor="#56DBC4"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+</vector>
