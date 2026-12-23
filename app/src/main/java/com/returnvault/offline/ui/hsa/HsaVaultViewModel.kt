@@ -154,4 +154,16 @@ class HsaVaultViewModel @Inject constructor(
             }
         )
     }
+
+    fun addCustomField(receiptId: Long, label: String, value: String) {
+        viewModelScope.launch {
+            repository.addCustomField(receiptId, label, value)
+        }
+    }
+
+    fun deleteCustomField(field: com.returnvault.offline.data.local.entity.ReceiptCustomFieldEntity) {
+        viewModelScope.launch {
+            repository.deleteCustomField(field)
+        }
+    }
 }

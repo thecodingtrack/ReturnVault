@@ -77,7 +77,9 @@ fun HomeHubRoute(
         onNavigateToScan = onNavigateToScan,
         onUpdateReturnStatus = viewModel::updateReturnStatus,
         onUpdateHsaStatus = viewModel::updateHsaStatus,
-        onDeleteReceipt = viewModel::deleteReceipt
+        onDeleteReceipt = viewModel::deleteReceipt,
+        onAddCustomField = viewModel::addCustomField,
+        onDeleteCustomField = viewModel::deleteCustomField
     )
 }
 
@@ -97,7 +99,9 @@ fun HomeHubScreen(
     onNavigateToScan: () -> Unit,
     onUpdateReturnStatus: (ReceiptEntity, ReturnStatus) -> Unit = { _, _ -> },
     onUpdateHsaStatus: (ReceiptEntity, HsaReimbursementStatus) -> Unit = { _, _ -> },
-    onDeleteReceipt: (ReceiptEntity) -> Unit = {}
+    onDeleteReceipt: (ReceiptEntity) -> Unit = {},
+    onAddCustomField: (Long, String, String) -> Unit = { _, _, _ -> },
+    onDeleteCustomField: (com.returnvault.offline.data.local.entity.ReceiptCustomFieldEntity) -> Unit = {}
 ) {
     val navigator = rememberListDetailPaneScaffoldNavigator<Long>()
     val scope = rememberCoroutineScope()
@@ -226,7 +230,9 @@ fun HomeHubScreen(
                             if (navigator.canNavigateBack()) {
                                 scope.launch { navigator.navigateBack() }
                             }
-                        }
+                        },
+                        onAddCustomField = onAddCustomField,
+                        onDeleteCustomField = onDeleteCustomField
                     )
                 }
             }

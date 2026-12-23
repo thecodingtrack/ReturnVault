@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.AlertDialog
@@ -25,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -48,10 +51,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.returnvault.offline.data.local.entity.CustomCategoryEntity
 import com.returnvault.offline.data.local.entity.FamilyMemberEntity
 import com.returnvault.offline.data.preferences.ThemeMode
 import com.returnvault.offline.data.preferences.UserPreferences
 import com.returnvault.offline.platform.billing.ProProduct
+import com.returnvault.offline.ui.components.AddCustomCategoryDialog
 import com.returnvault.offline.ui.components.ReturnVaultLogo
 import com.returnvault.offline.ui.theme.ReturnVaultTheme
 
@@ -62,6 +67,7 @@ fun SettingsRoute(
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val members by viewModel.familyMembers.collectAsStateWithLifecycle()
+    val customCategories by viewModel.customCategories.collectAsStateWithLifecycle()
     val isPro by viewModel.isPro.collectAsStateWithLifecycle()
     val msg by viewModel.message.collectAsStateWithLifecycle()
 
@@ -87,6 +93,7 @@ fun SettingsRoute(
     SettingsScreen(
         preferences = prefs,
         familyMembers = members,
+        customCategories = customCategories,
         isPro = isPro,
         proProducts = viewModel.proProducts,
         openPaywallInitially = openPaywallInitially,
@@ -96,6 +103,9 @@ fun SettingsRoute(
         onAnalyticsOptOutChange = viewModel::setAnalyticsOptOut,
         onBiometricLockChange = viewModel::setBiometricLock,
         onAddFamilyMember = viewModel::addFamilyMember,
+        onAddCustomCategory = viewModel::addCustomCategory,
+        onDeleteCustomCategory = viewModel::deleteCustomCategory,
+        onReplayOnboarding = viewModel::replayOnboarding,
         onStartExportBackup = { exportZipLauncher.launch("returnvault_backup.zip") },
         onStartImportBackup = { importZipLauncher.launch(arrayOf("application/zip")) },
         onPaywallViewed = viewModel::logPaywallViewed,
@@ -131,6 +141,7 @@ fun SettingsRoute(
 fun SettingsScreen(
     preferences: UserPreferences,
     familyMembers: List<FamilyMemberEntity>,
+    customCategories: List<CustomCategoryEntity> = emptyList(),
     isPro: Boolean,
     proProducts: List<ProProduct>,
     openPaywallInitially: Boolean = false,
@@ -140,12 +151,16 @@ fun SettingsScreen(
     onAnalyticsOptOutChange: (Boolean) -> Unit = {},
     onBiometricLockChange: (Boolean) -> Unit = {},
     onAddFamilyMember: (String, String) -> Unit = { _, _ -> },
+    onAddCustomCategory: (String, Boolean, Int?) -> Unit = { _, _, _ -> },
+    onDeleteCustomCategory: (CustomCategoryEntity) -> Unit = {},
+    onReplayOnboarding: () -> Unit = {},
     onStartExportBackup: () -> Unit = {},
     onStartImportBackup: () -> Unit = {},
     onPaywallViewed: () -> Unit = {},
     onPurchasePro: (String) -> Unit = {}
 ) {
     var showPaywall by remember { mutableStateOf(openPaywallInitially) }
+    var showAddCategoryDialog by remember { mutableStateOf(false) }
     var newMemberName by remember { mutableStateOf("") }
 
     LaunchedEffect(showPaywall) {
@@ -326,27 +341,94 @@ fun SettingsScreen(
                     }
                 }
 
-                // About Card with ReturnVaultLogo
+                // Custom Categories Management
                 ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        ReturnVaultLogo(size = 48.dp)
-                        Column {
-                            Text("ReturnVault Offline", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Custom Categories (${customCategories.size})", style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = { showAddCategoryDialog = true }) {
+                                Icon(Icons.Outlined.Add, contentDescription = null)
+                                Text("Add")
+                            }
+                        }
+                        if (customCategories.isEmpty()) {
                             Text(
-                                text = "v1.0.0 · 2026–2027 US Retailer Rules\nAll receipts & OCR stay 100% on-device.",
+                                text = "Add any missing receipt or HSA/FSA categories (e.g., Baby Gear, Pet Meds, Power Tools).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        } else {
+                            customCategories.forEach { cat ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    val meta = buildList {
+                                        if (cat.isHsaEligible) add("HSA/FSA")
+                                        cat.defaultReturnDays?.let { add("${it}d return") }
+                                    }.joinToString(" · ")
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(cat.name, style = MaterialTheme.typography.bodyMedium)
+                                        if (meta.isNotBlank()) {
+                                            Text(
+                                                text = meta,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    IconButton(onClick = { onDeleteCustomCategory(cat) }) {
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete ${cat.name}")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // About Card with ReturnVaultLogo + Replay Welcome Walkthrough
+                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            ReturnVaultLogo(size = 48.dp)
+                            Column {
+                                Text("ReturnVault Offline", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                                Text(
+                                    text = "v1.0.0 · 2026–2027 US Retailer Rules\nAll receipts & OCR stay 100% on-device.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = onReplayOnboarding,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Replay Welcome Walkthrough")
                         }
                     }
                 }
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
+    }
+
+    if (showAddCategoryDialog) {
+        AddCustomCategoryDialog(
+            onDismiss = { showAddCategoryDialog = false },
+            onAdd = { name, hsaEligible, returnDays ->
+                onAddCustomCategory(name, hsaEligible, returnDays)
+                showAddCategoryDialog = false
+            }
+        )
     }
 
     if (showPaywall) {

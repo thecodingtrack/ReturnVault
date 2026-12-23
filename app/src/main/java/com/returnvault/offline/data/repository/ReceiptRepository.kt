@@ -2,11 +2,15 @@ package com.returnvault.offline.data.repository
 
 import android.content.Context
 import com.returnvault.offline.R
+import com.returnvault.offline.data.local.dao.CustomCategoryDao
 import com.returnvault.offline.data.local.dao.FamilyMemberDao
+import com.returnvault.offline.data.local.dao.ReceiptCustomFieldDao
 import com.returnvault.offline.data.local.dao.ReceiptDao
 import com.returnvault.offline.data.local.dao.ReceiptWithItems
 import com.returnvault.offline.data.local.dao.RetailerRuleDao
+import com.returnvault.offline.data.local.entity.CustomCategoryEntity
 import com.returnvault.offline.data.local.entity.FamilyMemberEntity
+import com.returnvault.offline.data.local.entity.ReceiptCustomFieldEntity
 import com.returnvault.offline.data.local.entity.HsaCategory
 import com.returnvault.offline.data.local.entity.HsaPaymentSource
 import com.returnvault.offline.data.local.entity.HsaReimbursementStatus
@@ -31,6 +35,8 @@ class ReceiptRepository @Inject constructor(
     private val receiptDao: ReceiptDao,
     private val retailerRuleDao: RetailerRuleDao,
     private val familyMemberDao: FamilyMemberDao,
+    private val customCategoryDao: CustomCategoryDao,
+    private val receiptCustomFieldDao: ReceiptCustomFieldDao,
     private val json: Json
 ) {
     fun observeAllReceipts(): Flow<List<ReceiptEntity>> = receiptDao.observeAllReceipts()
@@ -40,6 +46,37 @@ class ReceiptRepository @Inject constructor(
     fun observeReceiptWithItems(id: Long): Flow<ReceiptWithItems?> = receiptDao.observeReceiptWithItems(id)
 
     fun observeFamilyMembers(): Flow<List<FamilyMemberEntity>> = familyMemberDao.observeAll()
+
+    fun observeCustomCategories(): Flow<List<CustomCategoryEntity>> = customCategoryDao.observeAll()
+
+    suspend fun addCustomCategory(
+        name: String,
+        isHsaEligible: Boolean = false,
+        defaultReturnDays: Int? = null
+    ): Long = customCategoryDao.insert(
+        CustomCategoryEntity(
+            name = name.trim(),
+            isHsaEligible = isHsaEligible,
+            defaultReturnDays = defaultReturnDays
+        )
+    )
+
+    suspend fun deleteCustomCategory(category: CustomCategoryEntity) {
+        customCategoryDao.delete(category)
+    }
+
+    suspend fun addCustomField(receiptId: Long, label: String, value: String): Long =
+        receiptCustomFieldDao.insert(
+            ReceiptCustomFieldEntity(
+                receiptId = receiptId,
+                fieldLabel = label.trim(),
+                fieldValue = value.trim()
+            )
+        )
+
+    suspend fun deleteCustomField(field: ReceiptCustomFieldEntity) {
+        receiptCustomFieldDao.delete(field)
+    }
 
     fun observeActiveCount(): Flow<Int> = receiptDao.observeActiveCount()
 
@@ -71,10 +108,17 @@ class ReceiptRepository @Inject constructor(
             weekEndEpochDay = today.plusDays(7).toEpochDay()
         )
 
-    suspend fun saveReceipt(receipt: ReceiptEntity, items: List<ReceiptItemEntity> = emptyList()): Long {
+    suspend fun saveReceipt(
+        receipt: ReceiptEntity,
+        items: List<ReceiptItemEntity> = emptyList(),
+        customFields: List<ReceiptCustomFieldEntity> = emptyList()
+    ): Long {
         val id = receiptDao.insertReceipt(receipt.copy(updatedAtEpochMillis = System.currentTimeMillis()))
         if (items.isNotEmpty()) {
             receiptDao.replaceItemsForReceipt(id, items)
+        }
+        if (customFields.isNotEmpty()) {
+            receiptCustomFieldDao.insertAll(customFields.map { it.copy(receiptId = id) })
         }
         return id
     }

@@ -33,8 +33,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilterChip
@@ -68,12 +70,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.returnvault.offline.data.local.entity.CustomCategoryEntity
 import com.returnvault.offline.data.local.entity.FamilyMemberEntity
 import com.returnvault.offline.data.local.entity.HsaCategory
 import com.returnvault.offline.data.local.entity.HsaPaymentSource
 import com.returnvault.offline.domain.rules.ItemCategory
 import com.returnvault.offline.domain.rules.RetailerRuleDto
 import com.returnvault.offline.domain.rules.ReturnWindowCalculator
+import com.returnvault.offline.ui.components.AddCustomCategoryDialog
+import com.returnvault.offline.ui.components.AddCustomFieldDialog
 import com.returnvault.offline.ui.theme.ReturnVaultTheme
 import java.io.File
 import java.time.LocalDate
@@ -89,6 +94,7 @@ fun ScanReceiptRoute(
     val context = LocalContext.current
     val rules by viewModel.rules.collectAsStateWithLifecycle()
     val members by viewModel.familyMembers.collectAsStateWithLifecycle()
+    val customCategories by viewModel.customCategories.collectAsStateWithLifecycle()
     val imagePath by viewModel.savedImagePath.collectAsStateWithLifecycle()
     val pdfPath by viewModel.savedPdfPath.collectAsStateWithLifecycle()
     val statusMsg by viewModel.statusMessage.collectAsStateWithLifecycle()
@@ -121,6 +127,7 @@ fun ScanReceiptRoute(
     ScanReceiptScreen(
         rules = rules,
         members = members,
+        customCategories = customCategories,
         hasCameraPermission = hasCameraPermission,
         hasImageAttached = imagePath != null,
         hasPdfAttached = pdfPath != null,
@@ -132,7 +139,8 @@ fun ScanReceiptRoute(
             photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
         onPickPdf = { pdfPicker.launch(arrayOf("application/pdf")) },
-        onSave = { title, retailerId, orderNo, amount, purchaseDate, category, isMember, manualDeadline, isHsa, hsaSource, hsaCat, memberId, notes, splits ->
+        onAddCustomCategory = viewModel::addCustomCategory,
+        onSave = { title, retailerId, orderNo, amount, purchaseDate, category, customCatName, customCatDays, isMember, manualDeadline, isHsa, hsaSource, hsaCat, memberId, notes, splits, customFields ->
             viewModel.saveReceipt(
                 title = title,
                 retailerId = retailerId,
@@ -140,6 +148,8 @@ fun ScanReceiptRoute(
                 amountText = amount,
                 purchaseDate = purchaseDate,
                 category = category,
+                customCategoryName = customCatName,
+                customCategoryReturnDays = customCatDays,
                 isMember = isMember,
                 manualDeadline = manualDeadline,
                 isHsaEligible = isHsa,
@@ -148,6 +158,7 @@ fun ScanReceiptRoute(
                 familyMemberId = memberId,
                 notes = notes,
                 splitItems = splits,
+                customFields = customFields,
                 onSaved = onSaved,
                 onLimitReached = onOpenPaywall
             )
@@ -159,6 +170,7 @@ fun ScanReceiptRoute(
 fun ScanReceiptScreen(
     rules: List<RetailerRuleDto>,
     members: List<FamilyMemberEntity>,
+    customCategories: List<CustomCategoryEntity> = emptyList(),
     hasCameraPermission: Boolean,
     hasImageAttached: Boolean,
     hasPdfAttached: Boolean,
@@ -168,6 +180,7 @@ fun ScanReceiptScreen(
     onImageCaptured: (String) -> Unit = {},
     onPickPhoto: () -> Unit = {},
     onPickPdf: () -> Unit = {},
+    onAddCustomCategory: (name: String, isHsaEligible: Boolean, defaultReturnDays: Int?) -> Unit = { _, _, _ -> },
     onSave: (
         title: String,
         retailerId: String,
@@ -175,6 +188,8 @@ fun ScanReceiptScreen(
         amount: String,
         purchaseDate: LocalDate,
         category: ItemCategory,
+        customCategoryName: String?,
+        customCategoryReturnDays: Int?,
         isMember: Boolean,
         manualDeadline: LocalDate?,
         isHsa: Boolean,
@@ -182,13 +197,18 @@ fun ScanReceiptScreen(
         hsaCat: HsaCategory,
         memberId: Long?,
         notes: String,
-        splits: List<DraftSplitItem>
-    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
+        splits: List<DraftSplitItem>,
+        customFields: List<DraftCustomField>
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var showCamera by rememberSaveable { mutableStateOf(false) }
+    var showAddCategoryDialog by rememberSaveable { mutableStateOf(false) }
+    var showAddFieldDialog by rememberSaveable { mutableStateOf(false) }
+    var addCategoryDefaultHsa by rememberSaveable { mutableStateOf(false) }
+
     var title by rememberSaveable { mutableStateOf("") }
     var selectedRetailerId by rememberSaveable { mutableStateOf("best_buy") }
     var orderNumber by rememberSaveable { mutableStateOf("") }
@@ -196,6 +216,7 @@ fun ScanReceiptScreen(
     var purchaseDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var manualDeadlineIso by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf(ItemCategory.GENERAL) }
+    var selectedCustomCatId by rememberSaveable { mutableStateOf<Long?>(null) }
     var isMember by rememberSaveable { mutableStateOf(false) }
     var isHsaEligible by rememberSaveable { mutableStateOf(false) }
     var hsaSource by rememberSaveable { mutableStateOf(HsaPaymentSource.REIMBURSE_LATER) }
@@ -203,19 +224,22 @@ fun ScanReceiptScreen(
     var selectedMemberId by rememberSaveable { mutableStateOf(members.firstOrNull()?.id) }
     var notes by rememberSaveable { mutableStateOf("") }
     val splitItems = remember { mutableStateListOf<DraftSplitItem>() }
+    val customFields = remember { mutableStateListOf<DraftCustomField>() }
 
+    val selectedCustomCat = customCategories.firstOrNull { it.id == selectedCustomCatId }
     val purchaseDate = runCatching { LocalDate.parse(purchaseDateIso) }.getOrDefault(LocalDate.now())
     val manualDeadline = manualDeadlineIso.takeIf { it.isNotBlank() }?.let {
         runCatching { LocalDate.parse(it) }.getOrNull()
     }
+    val effectiveDeadlineOverride = manualDeadline
+        ?: selectedCustomCat?.defaultReturnDays?.let { purchaseDate.plusDays(it.toLong()) }
     val activeRule = rules.firstOrNull { it.id == selectedRetailerId }
     val previewCalc = activeRule?.let {
-        ReturnWindowCalculator.calculate(it, purchaseDate, selectedCategory, isMember, manualDeadline)
+        ReturnWindowCalculator.calculate(it, purchaseDate, selectedCategory, isMember, effectiveDeadlineOverride)
     }
 
     val imageCapture = remember { ImageCapture.Builder().build() }
 
-    // NO ads inside Camera Scanner!
     Scaffold(
         topBar = {
             TopAppBar(
@@ -241,7 +265,6 @@ fun ScanReceiptScreen(
                 modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Capture / Import source buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -268,7 +291,6 @@ fun ScanReceiptScreen(
                     }
                 }
 
-                // Adaptive CameraX viewfinder (respects rotation & aspect ratio without stretching)
                 if (showCamera && hasCameraPermission) {
                     Box(
                         modifier = Modifier
@@ -394,12 +416,36 @@ fun ScanReceiptScreen(
                     )
                 }
 
+                Text("Category", style = MaterialTheme.typography.labelLarge)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(listOf(ItemCategory.GENERAL, ItemCategory.ELECTRONICS, ItemCategory.APPLE)) { cat ->
                         FilterChip(
-                            selected = selectedCategory == cat,
-                            onClick = { selectedCategory = cat },
+                            selected = selectedCustomCatId == null && selectedCategory == cat,
+                            onClick = {
+                                selectedCustomCatId = null
+                                selectedCategory = cat
+                            },
                             label = { Text(cat.label) }
+                        )
+                    }
+                    items(customCategories, key = { "cc_${it.id}" }) { customCat ->
+                        FilterChip(
+                            selected = selectedCustomCatId == customCat.id,
+                            onClick = {
+                                selectedCustomCatId = customCat.id
+                                if (customCat.isHsaEligible) isHsaEligible = true
+                            },
+                            label = { Text(customCat.name) }
+                        )
+                    }
+                    item {
+                        AssistChip(
+                            onClick = {
+                                addCategoryDefaultHsa = false
+                                showAddCategoryDialog = true
+                            },
+                            leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                            label = { Text("Add Category") }
                         )
                     }
                 }
@@ -438,7 +484,6 @@ fun ScanReceiptScreen(
                     }
                 }
 
-                // HSA / FSA toggle
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -455,6 +500,16 @@ fun ScanReceiptScreen(
                                 selected = hsaCategory == hc,
                                 onClick = { hsaCategory = hc },
                                 label = { Text(hc.label) }
+                            )
+                        }
+                        item {
+                            AssistChip(
+                                onClick = {
+                                    addCategoryDefaultHsa = true
+                                    showAddCategoryDialog = true
+                                },
+                                leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                                label = { Text("Add HSA Category") }
                             )
                         }
                     }
@@ -525,6 +580,48 @@ fun ScanReceiptScreen(
                     }
                 }
 
+                // Custom Fields section (add any missing detail)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Custom Fields (optional)", style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { showAddFieldDialog = true }) {
+                        Icon(Icons.Outlined.Add, contentDescription = null)
+                        Text("Add Field")
+                    }
+                }
+                if (customFields.isEmpty()) {
+                    Text(
+                        text = "Missing a field like Serial Number, Store Location, Warranty Plan #, or Card Last 4? Tap Add Field.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    customFields.forEachIndexed { index, field ->
+                        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = field.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(text = field.value, style = MaterialTheme.typography.bodyMedium)
+                                }
+                                IconButton(onClick = { customFields.removeAt(index) }) {
+                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove field")
+                                }
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -541,6 +638,8 @@ fun ScanReceiptScreen(
                             amountText,
                             purchaseDate,
                             selectedCategory,
+                            selectedCustomCat?.name,
+                            selectedCustomCat?.defaultReturnDays,
                             isMember,
                             manualDeadline,
                             isHsaEligible,
@@ -548,7 +647,8 @@ fun ScanReceiptScreen(
                             hsaCategory,
                             selectedMemberId,
                             notes,
-                            splitItems.toList()
+                            splitItems.toList(),
+                            customFields.toList()
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -559,6 +659,28 @@ fun ScanReceiptScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
         }
+    }
+
+    if (showAddCategoryDialog) {
+        AddCustomCategoryDialog(
+            defaultHsaEligible = addCategoryDefaultHsa,
+            onDismiss = { showAddCategoryDialog = false },
+            onAdd = { name, hsaEligible, returnDays ->
+                onAddCustomCategory(name, hsaEligible, returnDays)
+                if (hsaEligible) isHsaEligible = true
+                showAddCategoryDialog = false
+            }
+        )
+    }
+
+    if (showAddFieldDialog) {
+        AddCustomFieldDialog(
+            onDismiss = { showAddFieldDialog = false },
+            onAdd = { label, value ->
+                customFields.add(DraftCustomField(label = label, value = value))
+                showAddFieldDialog = false
+            }
+        )
     }
 }
 

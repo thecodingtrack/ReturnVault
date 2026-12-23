@@ -37,6 +37,10 @@ class SettingsViewModel @Inject constructor(
     val familyMembers: StateFlow<List<FamilyMemberEntity>> = receiptRepository.observeFamilyMembers()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val customCategories: StateFlow<List<com.returnvault.offline.data.local.entity.CustomCategoryEntity>> =
+        receiptRepository.observeCustomCategories()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val isPro: StateFlow<Boolean> = billingManager.isPro
     val proProducts: List<ProProduct> = billingManager.products
 
@@ -68,6 +72,26 @@ class SettingsViewModel @Inject constructor(
         if (name.isBlank()) return
         viewModelScope.launch {
             receiptRepository.addFamilyMember(name.trim(), relationship.ifBlank { "Family" })
+        }
+    }
+
+    fun addCustomCategory(name: String, isHsaEligible: Boolean, defaultReturnDays: Int?) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            receiptRepository.addCustomCategory(name, isHsaEligible, defaultReturnDays)
+            _message.value = "Added category \"$name\"."
+        }
+    }
+
+    fun deleteCustomCategory(category: com.returnvault.offline.data.local.entity.CustomCategoryEntity) {
+        viewModelScope.launch {
+            receiptRepository.deleteCustomCategory(category)
+        }
+    }
+
+    fun replayOnboarding() {
+        viewModelScope.launch {
+            prefsRepository.setHasSeenOnboarding(false)
         }
     }
 

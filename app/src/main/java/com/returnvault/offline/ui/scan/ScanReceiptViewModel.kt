@@ -4,10 +4,12 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.returnvault.offline.data.local.entity.CustomCategoryEntity
 import com.returnvault.offline.data.local.entity.FamilyMemberEntity
 import com.returnvault.offline.data.local.entity.HsaCategory
 import com.returnvault.offline.data.local.entity.HsaPaymentSource
 import com.returnvault.offline.data.local.entity.HsaReimbursementStatus
+import com.returnvault.offline.data.local.entity.ReceiptCustomFieldEntity
 import com.returnvault.offline.data.local.entity.ReceiptEntity
 import com.returnvault.offline.data.local.entity.ReceiptItemEntity
 import com.returnvault.offline.data.repository.ReceiptRepository
@@ -38,6 +40,11 @@ data class DraftSplitItem(
     val hsaCategory: HsaCategory = HsaCategory.OTC_MEDS
 )
 
+data class DraftCustomField(
+    val label: String,
+    val value: String
+)
+
 @HiltViewModel
 class ScanReceiptViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -52,6 +59,9 @@ class ScanReceiptViewModel @Inject constructor(
     val familyMembers: StateFlow<List<FamilyMemberEntity>> = repository.observeFamilyMembers()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val customCategories: StateFlow<List<CustomCategoryEntity>> = repository.observeCustomCategories()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val _savedImagePath = MutableStateFlow<String?>(null)
     val savedImagePath: StateFlow<String?> = _savedImagePath
 
@@ -64,6 +74,17 @@ class ScanReceiptViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             _rules.value = repository.getBundledRetailerRules()
+        }
+    }
+
+    fun addCustomCategory(
+        name: String,
+        isHsaEligible: Boolean,
+        defaultReturnDays: Int?
+    ) {
+        viewModelScope.launch {
+            repository.addCustomCategory(name, isHsaEligible, defaultReturnDays)
+            _statusMessage.value = "Added category \"$name\""
         }
     }
 
@@ -100,6 +121,8 @@ class ScanReceiptViewModel @Inject constructor(
         amountText: String,
         purchaseDate: LocalDate,
         category: ItemCategory,
+        customCategoryName: String?,
+        customCategoryReturnDays: Int?,
         isMember: Boolean,
         manualDeadline: LocalDate?,
         isHsaEligible: Boolean,
@@ -108,6 +131,7 @@ class ScanReceiptViewModel @Inject constructor(
         familyMemberId: Long?,
         notes: String,
         splitItems: List<DraftSplitItem>,
+        customFields: List<DraftCustomField>,
         onSaved: (Long) -> Unit,
         onLimitReached: () -> Unit
     ) {
@@ -122,15 +146,19 @@ class ScanReceiptViewModel @Inject constructor(
             val rule = ruleList.firstOrNull { it.id == retailerId }
                 ?: ReturnWindowCalculator.matchRetailerRule(retailerId, ruleList)
 
+            val effectiveManualDeadline = manualDeadline
+                ?: customCategoryReturnDays?.let { purchaseDate.plusDays(it.toLong()) }
+
             val result = ReturnWindowCalculator.calculate(
                 rule = rule,
                 purchaseDate = purchaseDate,
                 category = category,
                 isMember = isMember,
-                manualReturnDeadline = manualDeadline
+                manualReturnDeadline = effectiveManualDeadline
             )
 
             val totalCents = parseCents(amountText)
+            val resolvedCategoryLabel = customCategoryName?.takeIf { it.isNotBlank() } ?: category.name
 
             val entity = ReceiptEntity(
                 title = title.ifBlank { "${rule.displayName} Receipt" },
@@ -142,9 +170,9 @@ class ScanReceiptViewModel @Inject constructor(
                 warrantyEndEpochDay = result.warrantyEndDate?.toEpochDay(),
                 isOpenEndedReturn = result.isOpenEnded,
                 isMemberExtended = isMember,
-                isManualDeadlineOverride = manualDeadline != null,
+                isManualDeadlineOverride = effectiveManualDeadline != null,
                 totalAmountCents = totalCents,
-                itemCategory = category.name,
+                itemCategory = resolvedCategoryLabel,
                 imagePath = _savedImagePath.value,
                 pdfPath = _savedPdfPath.value,
                 isHsaEligible = isHsaEligible || splitItems.any { it.isHsaEligible },
@@ -154,7 +182,11 @@ class ScanReceiptViewModel @Inject constructor(
                 taxYear = purchaseDate.year,
                 familyMemberId = familyMemberId,
                 notes = notes.trim(),
-                ruleExplanation = result.explanation
+                ruleExplanation = if (customCategoryName != null && customCategoryReturnDays != null) {
+                    "Custom category \"$customCategoryName\" ($customCategoryReturnDays-day window)."
+                } else {
+                    result.explanation
+                }
             )
 
             val itemEntities = splitItems.filter { it.description.isNotBlank() }.map { draft ->
@@ -176,14 +208,22 @@ class ScanReceiptViewModel @Inject constructor(
                 )
             }
 
-            val id = repository.saveReceipt(entity, itemEntities)
+            val customFieldEntities = customFields
+                .filter { it.label.isNotBlank() && it.value.isNotBlank() }
+                .map {
+                    ReceiptCustomFieldEntity(
+                        receiptId = 0,
+                        fieldLabel = it.label.trim(),
+                        fieldValue = it.value.trim()
+                    )
+                }
 
-            // Kick off background on-device ML Kit OCR if an image was captured/imported
+            val id = repository.saveReceipt(entity, itemEntities, customFieldEntities)
+
             _savedImagePath.value?.let { path ->
                 OcrWorker.enqueue(context, id, path)
             }
 
-            // Privacy-safe analytics (no PII, no OCR text, no amounts)
             analyticsTracker.logReceiptScanned()
             analyticsTracker.logRetailerRuleApplied(rule.id)
 

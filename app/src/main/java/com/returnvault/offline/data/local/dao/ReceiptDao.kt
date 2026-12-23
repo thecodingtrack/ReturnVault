@@ -9,6 +9,7 @@ import androidx.room.Query
 import androidx.room.Relation
 import androidx.room.Transaction
 import androidx.room.Update
+import com.returnvault.offline.data.local.entity.ReceiptCustomFieldEntity
 import com.returnvault.offline.data.local.entity.ReceiptEntity
 import com.returnvault.offline.data.local.entity.ReceiptItemEntity
 import com.returnvault.offline.data.local.entity.ReturnStatus
@@ -20,7 +21,12 @@ data class ReceiptWithItems(
         parentColumn = "id",
         entityColumn = "receiptId"
     )
-    val items: List<ReceiptItemEntity>
+    val items: List<ReceiptItemEntity>,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "receiptId"
+    )
+    val customFields: List<ReceiptCustomFieldEntity> = emptyList()
 )
 
 @Dao

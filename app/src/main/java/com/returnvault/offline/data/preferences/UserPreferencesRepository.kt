@@ -28,7 +28,8 @@ data class UserPreferences(
     val biometricVaultLockEnabled: Boolean = false,
     val restrictBiometricsOnRooted: Boolean = true,
     val isProUnlocked: Boolean = false,
-    val hasSeededInitialData: Boolean = false
+    val hasSeededInitialData: Boolean = false,
+    val hasSeenOnboarding: Boolean = false
 )
 
 @Singleton
@@ -43,6 +44,7 @@ class UserPreferencesRepository @Inject constructor(
         val RESTRICT_BIO_ROOT = booleanPreferencesKey("restrict_bio_root")
         val IS_PRO_UNLOCKED = booleanPreferencesKey("is_pro_unlocked")
         val HAS_SEEDED = booleanPreferencesKey("has_seeded_initial_data")
+        val HAS_SEEN_ONBOARDING = booleanPreferencesKey("has_seen_onboarding")
     }
 
     val preferences: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -55,7 +57,8 @@ class UserPreferencesRepository @Inject constructor(
             biometricVaultLockEnabled = prefs[Keys.BIOMETRIC_LOCK] ?: false,
             restrictBiometricsOnRooted = prefs[Keys.RESTRICT_BIO_ROOT] ?: true,
             isProUnlocked = prefs[Keys.IS_PRO_UNLOCKED] ?: false,
-            hasSeededInitialData = prefs[Keys.HAS_SEEDED] ?: false
+            hasSeededInitialData = prefs[Keys.HAS_SEEDED] ?: false,
+            hasSeenOnboarding = prefs[Keys.HAS_SEEN_ONBOARDING] ?: false
         )
     }
 
@@ -85,5 +88,9 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun markSeeded() {
         context.dataStore.edit { it[Keys.HAS_SEEDED] = true }
+    }
+
+    suspend fun setHasSeenOnboarding(seen: Boolean) {
+        context.dataStore.edit { it[Keys.HAS_SEEN_ONBOARDING] = seen }
     }
 }

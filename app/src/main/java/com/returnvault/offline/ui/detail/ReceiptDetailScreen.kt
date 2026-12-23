@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.QrCode2
@@ -30,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,9 +50,11 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.returnvault.offline.data.local.dao.ReceiptWithItems
 import com.returnvault.offline.data.local.entity.HsaReimbursementStatus
+import com.returnvault.offline.data.local.entity.ReceiptCustomFieldEntity
 import com.returnvault.offline.data.local.entity.ReceiptEntity
 import com.returnvault.offline.data.local.entity.ReturnStatus
 import com.returnvault.offline.domain.rules.ReturnWindowCalculator
+import com.returnvault.offline.ui.components.AddCustomFieldDialog
 import com.returnvault.offline.ui.theme.ReturnVaultTheme
 import java.io.File
 import java.text.NumberFormat
@@ -69,9 +73,12 @@ fun ReceiptDetailPane(
     onUpdateReturnStatus: (ReceiptEntity, ReturnStatus) -> Unit = { _, _ -> },
     onUpdateHsaStatus: (ReceiptEntity, HsaReimbursementStatus) -> Unit = { _, _ -> },
     onDelete: (ReceiptEntity) -> Unit = {},
+    onAddCustomField: (Long, String, String) -> Unit = { _, _, _ -> },
+    onDeleteCustomField: (ReceiptCustomFieldEntity) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showReturnDeskMode by rememberSaveable { mutableStateOf(false) }
+    var showAddFieldDialog by rememberSaveable { mutableStateOf(false) }
 
     if (data == null) {
         Box(
@@ -281,8 +288,70 @@ fun ReceiptDetailPane(
                 }
             }
 
+            // User-defined Custom Fields
+            Spacer(modifier = Modifier.height(16.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Custom Fields", style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = { showAddFieldDialog = true }) {
+                    Icon(Icons.Outlined.Add, contentDescription = null)
+                    Text("Add Field")
+                }
+            }
+            if (data.customFields.isEmpty()) {
+                Text(
+                    text = "Add any missing detail like Serial Number, Store Location, Warranty Plan #, or Provider.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        data.customFields.forEach { field ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = field.fieldLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = field.fieldValue,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
+                                IconButton(onClick = { onDeleteCustomField(field) }) {
+                                    Icon(
+                                        Icons.Outlined.DeleteOutline,
+                                        contentDescription = "Remove ${field.fieldLabel}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(32.dp))
         }
+    }
+
+    if (showAddFieldDialog) {
+        AddCustomFieldDialog(
+            onDismiss = { showAddFieldDialog = false },
+            onAdd = { label, value ->
+                onAddCustomField(receipt.id, label, value)
+                showAddFieldDialog = false
+            }
+        )
     }
 
     if (showReturnDeskMode) {

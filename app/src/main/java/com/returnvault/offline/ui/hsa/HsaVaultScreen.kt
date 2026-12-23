@@ -184,7 +184,9 @@ fun HsaVaultRoute(viewModel: HsaVaultViewModel) {
                 }
             }
         },
-        onDismissExportResult = viewModel::dismissExportResult
+        onDismissExportResult = viewModel::dismissExportResult,
+        onAddCustomField = viewModel::addCustomField,
+        onDeleteCustomField = viewModel::deleteCustomField
     )
 }
 
@@ -209,7 +211,9 @@ fun HsaVaultScreen(
     onExportCsv: () -> Unit = {},
     onExportPdf: () -> Unit = {},
     onWatchAdAndExportPdf: () -> Unit = {},
-    onDismissExportResult: () -> Unit = {}
+    onDismissExportResult: () -> Unit = {},
+    onAddCustomField: (Long, String, String) -> Unit = { _, _, _ -> },
+    onDeleteCustomField: (com.returnvault.offline.data.local.entity.ReceiptCustomFieldEntity) -> Unit = {}
 ) {
     val navigator = rememberListDetailPaneScaffoldNavigator<Long>()
     val scope = rememberCoroutineScope()
@@ -354,7 +358,9 @@ fun HsaVaultScreen(
                         data = selectedDetail,
                         showBackButton = navigator.canNavigateBack(),
                         onBack = { scope.launch { navigator.navigateBack() } },
-                        onUpdateHsaStatus = onUpdateHsaStatus
+                        onUpdateHsaStatus = onUpdateHsaStatus,
+                        onAddCustomField = onAddCustomField,
+                        onDeleteCustomField = onDeleteCustomField
                     )
                 }
             }

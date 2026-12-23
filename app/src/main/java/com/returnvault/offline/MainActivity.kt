@@ -33,6 +33,7 @@ import com.returnvault.offline.platform.security.SecurityChecker
 import com.returnvault.offline.platform.update.InAppUpdateManager
 import com.returnvault.offline.ui.components.SecurityWarningDialog
 import com.returnvault.offline.ui.navigation.ReturnVaultAppShell
+import com.returnvault.offline.ui.onboarding.OnboardingScreen
 import com.returnvault.offline.ui.theme.ReturnVaultTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -93,10 +94,20 @@ class MainActivity : FragmentActivity() {
                 useDynamicColor = prefs.useDynamicColor
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    ReturnVaultAppShell(
-                        deepLinkRoute = deepLinkState.value,
-                        onDeepLinkConsumed = { deepLinkState.value = null }
-                    )
+                    if (!prefs.hasSeenOnboarding) {
+                        OnboardingScreen(
+                            onFinished = {
+                                lifecycleScope.launch {
+                                    prefsRepository.setHasSeenOnboarding(true)
+                                }
+                            }
+                        )
+                    } else {
+                        ReturnVaultAppShell(
+                            deepLinkRoute = deepLinkState.value,
+                            onDeepLinkConsumed = { deepLinkState.value = null }
+                        )
+                    }
 
                     if (updateDownloaded) {
                         Scaffold(
