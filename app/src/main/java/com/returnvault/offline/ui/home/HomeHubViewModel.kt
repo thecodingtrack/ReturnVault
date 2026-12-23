@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.returnvault.offline.data.local.dao.ReceiptWithItems
 import com.returnvault.offline.data.local.entity.HsaReimbursementStatus
+import com.returnvault.offline.data.local.entity.ReceiptCustomFieldEntity
 import com.returnvault.offline.data.local.entity.ReceiptEntity
 import com.returnvault.offline.data.local.entity.ReturnStatus
 import com.returnvault.offline.data.repository.ReceiptRepository
@@ -105,7 +106,7 @@ class HomeHubViewModel @Inject constructor(
         }
     }
 
-    fun deleteCustomField(field: com.returnvault.offline.data.local.entity.ReceiptCustomFieldEntity) {
+    fun deleteCustomField(field: ReceiptCustomFieldEntity) {
         viewModelScope.launch {
             repository.deleteCustomField(field)
         }

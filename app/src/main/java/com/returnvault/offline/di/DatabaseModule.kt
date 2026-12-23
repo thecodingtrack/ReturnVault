@@ -18,38 +18,38 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
 import javax.inject.Singleton
 
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `custom_categories` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `name` TEXT NOT NULL,
+                `isHsaEligible` INTEGER NOT NULL,
+                `defaultReturnDays` INTEGER
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `receipt_custom_fields` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `receiptId` INTEGER NOT NULL,
+                `fieldLabel` TEXT NOT NULL,
+                `fieldValue` TEXT NOT NULL,
+                FOREIGN KEY(`receiptId`) REFERENCES `receipts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_receipt_custom_fields_receiptId` ON `receipt_custom_fields` (`receiptId`)"
+        )
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
-
-    private val MIGRATION_1_2 = object : Migration(1, 2) {
-        override fun migrate(db: SupportSQLiteDatabase) {
-            db.execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS `custom_categories` (
-                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                    `name` TEXT NOT NULL,
-                    `isHsaEligible` INTEGER NOT NULL,
-                    `defaultReturnDays` INTEGER
-                )
-                """.trimIndent()
-            )
-            db.execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS `receipt_custom_fields` (
-                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                    `receiptId` INTEGER NOT NULL,
-                    `fieldLabel` TEXT NOT NULL,
-                    `fieldValue` TEXT NOT NULL,
-                    FOREIGN KEY(`receiptId`) REFERENCES `receipts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
-                )
-                """.trimIndent()
-            )
-            db.execSQL(
-                "CREATE INDEX IF NOT EXISTS `index_receipt_custom_fields_receiptId` ON `receipt_custom_fields` (`receiptId`)"
-            )
-        }
-    }
 
     @Provides
     @Singleton

@@ -9,6 +9,7 @@ import com.returnvault.offline.data.local.entity.FamilyMemberEntity
 import com.returnvault.offline.data.local.entity.HsaCategory
 import com.returnvault.offline.data.local.entity.HsaPaymentSource
 import com.returnvault.offline.data.local.entity.HsaReimbursementStatus
+import com.returnvault.offline.data.local.entity.ReceiptCustomFieldEntity
 import com.returnvault.offline.data.local.entity.ReceiptEntity
 import com.returnvault.offline.data.preferences.UserPreferences
 import com.returnvault.offline.data.preferences.UserPreferencesRepository
@@ -161,7 +162,7 @@ class HsaVaultViewModel @Inject constructor(
         }
     }
 
-    fun deleteCustomField(field: com.returnvault.offline.data.local.entity.ReceiptCustomFieldEntity) {
+    fun deleteCustomField(field: ReceiptCustomFieldEntity) {
         viewModelScope.launch {
             repository.deleteCustomField(field)
         }

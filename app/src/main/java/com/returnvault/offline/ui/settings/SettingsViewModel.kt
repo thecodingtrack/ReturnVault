@@ -3,6 +3,7 @@ package com.returnvault.offline.ui.settings
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.returnvault.offline.data.local.entity.CustomCategoryEntity
 import com.returnvault.offline.data.local.entity.FamilyMemberEntity
 import com.returnvault.offline.data.preferences.ThemeMode
 import com.returnvault.offline.data.preferences.UserPreferences
@@ -37,7 +38,7 @@ class SettingsViewModel @Inject constructor(
     val familyMembers: StateFlow<List<FamilyMemberEntity>> = receiptRepository.observeFamilyMembers()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val customCategories: StateFlow<List<com.returnvault.offline.data.local.entity.CustomCategoryEntity>> =
+    val customCategories: StateFlow<List<CustomCategoryEntity>> =
         receiptRepository.observeCustomCategories()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -83,7 +84,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun deleteCustomCategory(category: com.returnvault.offline.data.local.entity.CustomCategoryEntity) {
+    fun deleteCustomCategory(category: CustomCategoryEntity) {
         viewModelScope.launch {
             receiptRepository.deleteCustomCategory(category)
         }
