@@ -55,6 +55,7 @@ class EncryptedZipBackupManager @Inject constructor(
                 } ?: error("Unable to open destination file for writing.")
 
                 tempZip.delete()
+                Unit
             }
         }
 
@@ -95,6 +96,7 @@ class EncryptedZipBackupManager @Inject constructor(
 
                 tempZip.delete()
                 extractDir.deleteRecursively()
+                Unit
             }
         }
 }
